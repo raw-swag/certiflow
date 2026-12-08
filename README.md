@@ -91,6 +91,26 @@ npm run dist:win
 
 ---
 
+## Project Structure
+
+```text
+src/
+  main/                 Electron main process (window, IPC handlers, settings store)
+    services/           PDF generation, bulk generation, Excel import, email queue, projects, templates
+  preload/              Secure contextBridge API exposed to the renderer
+  renderer/             React + Tailwind CSS frontend (Vite)
+    src/
+      components/       Reusable UI components
+      pages/            Dashboard, Projects, Template Editor, Data Import, Bulk Generator, Email Automation, History, Settings
+  shared/               Shared TypeScript types, defaults, and email template/variable utilities
+resources/
+  template/             Bundled default certificate template PNG
+  fonts/                Bundled default font files (Playfair Display, Inter)
+test/                   PDF regression and email automation unit tests
+```
+
+---
+
 ## Known Limitations
 
 - Currently supports **Gmail SMTP** (App Password authentication); OAuth2 and other SMTP providers are not yet bundled.
