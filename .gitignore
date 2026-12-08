@@ -1,0 +1,9 @@
+node_modules/
+out/
+out-tsc/
+dist/
+test-output/
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json

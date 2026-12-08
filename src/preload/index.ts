@@ -1,0 +1,66 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type {
+  AppSettings,
+  BulkGenerationProgress,
+  BulkGenerationRequest,
+  CertificateProject,
+  SinglePreviewRequest,
+  UniversalCertificateAPI
+} from '@shared/types'
+
+const api: UniversalCertificateAPI = {
+  getAppSettings: () => ipcRenderer.invoke('app:getSettings'),
+  saveAppSettings: (partial: Partial<AppSettings>) =>
+    ipcRenderer.invoke('app:saveSettings', partial),
+
+  listProjects: () => ipcRenderer.invoke('projects:list'),
+  getProject: (projectId: string) => ipcRenderer.invoke('projects:get', projectId),
+  createProject: (input: { name: string; description: string }) =>
+    ipcRenderer.invoke('projects:create', input),
+  saveProject: (project: CertificateProject) =>
+    ipcRenderer.invoke('projects:save', project),
+  duplicateProject: (projectId: string, newName?: string) =>
+    ipcRenderer.invoke('projects:duplicate', projectId, newName),
+  deleteProject: (projectId: string) =>
+    ipcRenderer.invoke('projects:delete', projectId),
+  exportProject: (projectId: string) =>
+    ipcRenderer.invoke('projects:export', projectId),
+  importProject: () => ipcRenderer.invoke('projects:import'),
+
+  pickTemplateFile: () => ipcRenderer.invoke('templates:pickFile'),
+  addTemplateToProject: (projectId: string, sourcePath: string, pageIndex?: number) =>
+    ipcRenderer.invoke('templates:addToProject', projectId, sourcePath, pageIndex),
+  readTemplateDataUrl: (filePath: string) =>
+    ipcRenderer.invoke('templates:readDataUrl', filePath),
+
+  pickFontFile: () => ipcRenderer.invoke('fonts:pickFile'),
+  addFontToProject: (
+    projectId: string,
+    label: string,
+    regularPath: string,
+    boldPath?: string
+  ) => ipcRenderer.invoke('fonts:addToProject', projectId, label, regularPath, boldPath),
+
+  pickSpreadsheetFile: () => ipcRenderer.invoke('data:pickSpreadsheet'),
+  parseSpreadsheet: (filePath: string, sheetName?: string, headerRowIndex?: number) =>
+    ipcRenderer.invoke('data:parseSpreadsheet', filePath, sheetName, headerRowIndex),
+
+  pickOutputFolder: () => ipcRenderer.invoke('fs:pickOutputFolder'),
+  openFolder: (folderPath: string) => ipcRenderer.invoke('fs:openFolder', folderPath),
+  openFile: (filePath: string) => ipcRenderer.invoke('fs:openFile', filePath),
+
+  generatePreviewPdf: (req: SinglePreviewRequest) =>
+    ipcRenderer.invoke('pdf:preview', req),
+  startBulkGeneration: (req: BulkGenerationRequest) =>
+    ipcRenderer.invoke('pdf:startBulk', req),
+  cancelBulkGeneration: (jobId: string) =>
+    ipcRenderer.invoke('pdf:cancelBulk', jobId),
+  onBulkProgress: (callback: (progress: BulkGenerationProgress) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, progress: BulkGenerationProgress) =>
+      callback(progress)
+    ipcRenderer.on('pdf:bulkProgress', handler)
+    return () => ipcRenderer.removeListener('pdf:bulkProgress', handler)
+  }
+}
+
+contextBridge.exposeInMainWorld('certStudio', api)
