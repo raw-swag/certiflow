@@ -4,5 +4,6 @@ export type NavPage =
   | 'editor'
   | 'data'
   | 'generate'
+  | 'email'
   | 'history'
   | 'settings'

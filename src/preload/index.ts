@@ -5,6 +5,8 @@ import type {
   BulkGenerationRequest,
   CertificateProject,
   SinglePreviewRequest,
+  EmailBatch,
+  EmailQueueProgress,
   UniversalCertificateAPI
 } from '@shared/types'
 
@@ -60,6 +62,23 @@ const api: UniversalCertificateAPI = {
       callback(progress)
     ipcRenderer.on('pdf:bulkProgress', handler)
     return () => ipcRenderer.removeListener('pdf:bulkProgress', handler)
+  },
+
+  // Email Automation
+  saveEmailAccount: (input) => ipcRenderer.invoke('email:saveAccount', input),
+  disconnectEmailAccount: () => ipcRenderer.invoke('email:disconnectAccount'),
+  testEmailConnection: () => ipcRenderer.invoke('email:testConnection'),
+  sendTestEmail: (input) => ipcRenderer.invoke('email:sendTest', input),
+  startEmailBatch: (batch: EmailBatch) => ipcRenderer.invoke('email:startBatch', batch),
+  pauseEmailBatch: (batchId: string) => ipcRenderer.invoke('email:pauseBatch', batchId),
+  resumeEmailBatch: (batchId: string) => ipcRenderer.invoke('email:resumeBatch', batchId),
+  cancelEmailBatch: (batchId: string) => ipcRenderer.invoke('email:cancelBatch', batchId),
+  retryFailedEmails: (input) => ipcRenderer.invoke('email:retryFailed', input),
+  onEmailProgress: (callback: (progress: EmailQueueProgress) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, progress: EmailQueueProgress) =>
+      callback(progress)
+    ipcRenderer.on('email:progress', handler)
+    return () => ipcRenderer.removeListener('email:progress', handler)
   }
 }
 

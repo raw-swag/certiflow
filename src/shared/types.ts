@@ -143,6 +143,11 @@ export interface CertificateProject {
   /** Maps DynamicField.key -> imported column name */
   savedMapping: Record<string, string>
   batches: BatchHistoryEntry[]
+  /** Email Automation extensions */
+  emailTemplates?: EmailTemplate[]
+  defaultEmailTemplateId?: string | null
+  emailBatches?: EmailBatch[]
+  emailColumnMapping?: { nameColumn?: string; emailColumn?: string }
 }
 
 export interface AppSettings {
@@ -151,6 +156,9 @@ export interface AppSettings {
   recentProjectIds: string[]
   /** Built-in / global fonts available to all projects */
   globalFonts: FontDefinition[]
+  emailAccount?: EmailAccountConfig
+  emailSendingDelayMs?: number
+  emailMaxRetries?: number
 }
 
 // ============================================================================
@@ -279,4 +287,134 @@ export interface UniversalCertificateAPI {
   startBulkGeneration: (req: BulkGenerationRequest) => Promise<BulkGenerationResult>
   cancelBulkGeneration: (jobId: string) => Promise<void>
   onBulkProgress: (callback: (progress: BulkGenerationProgress) => void) => () => void
+
+  // Email Automation
+  saveEmailAccount: (input: {
+    email: string
+    host: string
+    port: number
+    secure: boolean
+    username: string
+    password?: string
+    senderName: string
+    replyTo?: string
+  }) => Promise<EmailAccountConfig>
+  disconnectEmailAccount: () => Promise<void>
+  testEmailConnection: () => Promise<{ success: boolean; error?: string }>
+  sendTestEmail: (input: {
+    toEmail: string
+    subject: string
+    html: string
+    senderName?: string
+    replyTo?: string
+  }) => Promise<{ success: boolean; error?: string }>
+  startEmailBatch: (batch: EmailBatch) => Promise<EmailBatch>
+  pauseEmailBatch: (batchId: string) => Promise<void>
+  resumeEmailBatch: (batchId: string) => Promise<void>
+  cancelEmailBatch: (batchId: string) => Promise<void>
+  retryFailedEmails: (input: {
+    projectId: string
+    batchId: string
+    jobIds?: string[]
+  }) => Promise<EmailBatch>
+  onEmailProgress: (callback: (progress: EmailQueueProgress) => void) => () => void
+}
+
+
+// ============================================================================
+// Email Automation
+// ============================================================================
+
+export interface EmailAccountConfig {
+  id: string
+  provider: 'gmail'
+  email: string
+  host: string
+  port: number
+  secure: boolean
+  username: string
+  /** Stored encrypted in main process; never sent to renderer */
+  encryptedPassword?: string
+  hasPassword?: boolean
+  senderName: string
+  replyTo?: string
+  connected: boolean
+  lastVerifiedAt?: string
+}
+
+export interface EmailTemplate {
+  id: string
+  name: string
+  subject: string
+  bodyHtml: string
+  organizationName: string
+  organizationLogoDataUrl?: string
+  senderName: string
+  signatureHtml: string
+  contactInfo?: string
+  footerText?: string
+  replyTo?: string
+  cc?: string
+  bcc?: string
+  includeCertiFlowBranding: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type EmailJobStatus =
+  | 'not_started'
+  | 'queued'
+  | 'processing'
+  | 'submitted'
+  | 'failed'
+  | 'skipped'
+  | 'cancelled'
+
+export interface EmailRecipientJob {
+  id: string
+  rowIndex: number
+  recipientName: string
+  recipientEmail: string
+  certificateFilePath: string
+  certificateFileName: string
+  status: EmailJobStatus
+  attempts: number
+  lastAttemptAt?: string
+  error?: string
+  resolvedSubject?: string
+  resolvedHtml?: string
+}
+
+export interface EmailBatch {
+  id: string
+  batchName: string
+  projectId: string
+  createdAt: string
+  sourceFileName?: string
+  certificateTemplateId: string
+  certificateTemplateName: string
+  emailTemplateId: string
+  emailTemplateName: string
+  sendingAccountEmail: string
+  totalRecords: number
+  generatedCertificatesCount: number
+  queuedCount: number
+  submittedCount: number
+  failedCount: number
+  skippedCount: number
+  status: 'idle' | 'running' | 'paused' | 'completed' | 'cancelled'
+  outputFolder: string
+  jobs: EmailRecipientJob[]
+}
+
+export interface EmailQueueProgress {
+  batchId: string
+  status: 'running' | 'paused' | 'completed' | 'cancelled'
+  total: number
+  submitted: number
+  failed: number
+  skipped: number
+  queued: number
+  currentRecipient?: string
+  lastUpdatedJob?: EmailRecipientJob
 }

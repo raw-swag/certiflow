@@ -94,6 +94,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         </div>
       </div>
+
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">About</h2>
+        <div className="pt-1">
+          <div className="text-lg font-bold text-slate-900 dark:text-white">CertiFlow</div>
+          <div className="text-sm text-sky-600 dark:text-sky-400 font-medium">
+            Certificate Automation, Simplified.
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+            An Independent Product
+          </div>
+          <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+            Designed &amp; Developed by Saugat
+          </div>
+          <div className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+            © 2026 CertiFlow. All rights reserved.
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

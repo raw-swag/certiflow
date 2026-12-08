@@ -15,7 +15,7 @@ function createWindow(): void {
     show: false,
     backgroundColor: '#F8FAFC',
     autoHideMenuBar: false,
-    title: 'Universal Certificate Studio',
+    title: 'CertiFlow',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -88,7 +88,7 @@ function buildAppMenu(): void {
 app.whenReady().then(() => {
   // Sets a consistent AppUserModelId on Windows so notifications/taskbar
   // grouping behave correctly for the packaged app.
-  electronApp.setAppUserModelId('com.universalcertificatestudio.app')
+  electronApp.setAppUserModelId('com.certiflow.app')
 
   app.on('browser-window-created', (_event, window) => {
     optimizer.watchWindowShortcuts(window)

@@ -5,6 +5,7 @@ import {
   PenTool,
   Table2,
   Zap,
+  Mail,
   History,
   Settings,
   Award
@@ -30,6 +31,7 @@ const NAV_ITEMS: Array<{
   { id: 'editor', label: 'Template & Fields', icon: PenTool, requiresProject: true },
   { id: 'data', label: 'Data & Mapping', icon: Table2, requiresProject: true },
   { id: 'generate', label: 'Bulk Generator', icon: Zap, requiresProject: true },
+  { id: 'email', label: 'Email Automation', icon: Mail, requiresProject: true },
   { id: 'history', label: 'Batch History', icon: History, requiresProject: true },
   { id: 'settings', label: 'Settings', icon: Settings }
 ]
@@ -48,10 +50,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
         <div className="min-w-0">
           <div className="font-semibold text-sm tracking-tight text-white truncate">
-            Universal Certificate
+            CertiFlow
           </div>
-          <div className="text-[11px] text-sky-400 font-medium tracking-wide uppercase">
-            Studio
+          <div className="text-[10px] text-sky-400 font-medium tracking-wide truncate">
+            Certificate Automation, Simplified.
           </div>
         </div>
       </div>
@@ -97,8 +99,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      <div className="px-4 py-3 border-t border-slate-800 text-[11px] text-slate-500">
-        100% Offline Desktop Engine
+      <div className="px-4 py-3 border-t border-slate-800 text-[10px] leading-relaxed text-slate-500">
+        <div className="font-semibold text-slate-300">CertiFlow</div>
+        <div>Certificate Automation, Simplified.</div>
+        <div className="mt-1 text-slate-400">Designed &amp; Developed by Saugat</div>
+        <div className="text-slate-600">© 2026 CertiFlow. All rights reserved.</div>
       </div>
     </aside>
   )

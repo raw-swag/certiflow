@@ -1,5 +1,5 @@
-appId: com.loopangan.certificategenerator
-productName: Loop Angan Certificate Generator
+appId: com.certiflow.app
+productName: CertiFlow
 directories:
   buildResources: build
   output: dist

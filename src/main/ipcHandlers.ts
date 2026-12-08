@@ -22,17 +22,33 @@ import {
 import { pickSpreadsheetFile, parseSpreadsheet } from './services/excelImportService'
 import { generatePreviewPdf } from './services/pdfGeneratorService'
 import { runBulkGeneration, cancelBulkGeneration } from './services/bulkGenerationService'
+import {
+  sanitizeAccountForRenderer,
+  saveEmailAccountConfig,
+  disconnectEmailAccountConfig,
+  testEmailConnection,
+  sendTestEmail,
+  processEmailBatch,
+  pauseEmailBatch,
+  resumeEmailBatch,
+  cancelEmailBatch,
+  retryFailedEmails
+} from './services/emailService'
 import type {
   AppSettings,
   BulkGenerationRequest,
   CertificateProject,
+  EmailBatch,
   FontDefinition,
   SinglePreviewRequest
 } from '@shared/types'
 
 export function registerIpcHandlers(): void {
   // App Settings
-  ipcMain.handle('app:getSettings', () => getAppSettings())
+  ipcMain.handle('app:getSettings', () => {
+    const s = getAppSettings()
+    return { ...s, emailAccount: sanitizeAccountForRenderer(s.emailAccount) }
+  })
   ipcMain.handle('app:saveSettings', (_e, partial: Partial<AppSettings>) =>
     saveAppSettings(partial)
   )
@@ -155,4 +171,74 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('pdf:cancelBulk', (_e, jobId: string) => {
     cancelBulkGeneration(jobId)
   })
+
+  // Email Automation
+  ipcMain.handle(
+    'email:saveAccount',
+    (
+      _e,
+      input: {
+        email: string
+        host: string
+        port: number
+        secure: boolean
+        username: string
+        password?: string
+        senderName: string
+        replyTo?: string
+      }
+    ) => saveEmailAccountConfig(input)
+  )
+
+  ipcMain.handle('email:disconnectAccount', () => {
+    disconnectEmailAccountConfig()
+  })
+
+  ipcMain.handle('email:testConnection', () => testEmailConnection())
+
+  ipcMain.handle(
+    'email:sendTest',
+    (
+      _e,
+      input: {
+        toEmail: string
+        subject: string
+        html: string
+        senderName?: string
+        replyTo?: string
+      }
+    ) => sendTestEmail(input)
+  )
+
+  ipcMain.handle('email:startBatch', async (event, batch: EmailBatch) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    return processEmailBatch(batch, (progress) => {
+      win?.webContents.send('email:progress', progress)
+    })
+  })
+
+  ipcMain.handle('email:pauseBatch', (_e, batchId: string) => {
+    pauseEmailBatch(batchId)
+  })
+
+  ipcMain.handle('email:resumeBatch', (_e, batchId: string) => {
+    resumeEmailBatch(batchId)
+  })
+
+  ipcMain.handle('email:cancelBatch', (_e, batchId: string) => {
+    cancelEmailBatch(batchId)
+  })
+
+  ipcMain.handle(
+    'email:retryFailed',
+    async (
+      event,
+      input: { projectId: string; batchId: string; jobIds?: string[] }
+    ) => {
+      const win = BrowserWindow.fromWebContents(event.sender)
+      return retryFailedEmails(input.projectId, input.batchId, input.jobIds, (progress) => {
+        win?.webContents.send('email:progress', progress)
+      })
+    }
+  )
 }

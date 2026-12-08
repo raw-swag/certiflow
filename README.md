@@ -1,129 +1,108 @@
 # CertiFlow
 
-**Offline-First Bulk Certificate Generator & Template Studio**
+**Certificate Automation, Simplified.**
 
+[![Version](https://img.shields.io/badge/Version-1.0.0-0284C7)](https://github.com/raw-swag/certiflow)
 [![Electron](https://img.shields.io/badge/Electron-33-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 [![pdf-lib](https://img.shields.io/badge/PDF-pdf--lib-EC1C24)](https://pdf-lib.js.org/)
 
-CertiFlow is a fast, **100% offline** desktop application for generating personalized PDF certificates at scale. Bring your own certificate template PNG, import a recipient list from Excel or CSV, fine-tune typography and QR code placement in a live visual editor, and batch-export hundreds of print-ready PDFs in seconds—with zero cloud lock-in, zero per-certificate fees, and complete data privacy.
+**An Independent Product — Designed & Developed by Saugat**  
+© 2026 CertiFlow. All rights reserved.
 
 ---
 
-## Why CertiFlow?
+## Product Overview
 
-Most certificate tools force you to upload sensitive attendee/student data to third-party servers, pay per-certificate subscriptions, or rebuild your existing Canva/Figma designs from scratch inside a clunky web editor.
+**CertiFlow** is a local-first Windows desktop application for generating personalized PDF certificates at scale and delivering them directly to recipients via Gmail SMTP.
 
-**CertiFlow takes a different approach:**
-- **Your Design, Untouched:** Use your exact high-resolution PNG template as the background. CertiFlow only overlays the dynamic fields you configure—nothing else is redrawn or compressed.
-- **Privacy by Default:** Everything runs locally on your machine. Student names, IDs, and spreadsheets never leave your computer.
-- **Built for Scale:** Whether you're issuing 1 certificate or 1,000, import your `.xlsx` / `.csv` roster and generate every PDF in one click.
+Bring your own high-resolution PNG/JPG/PDF certificate template, import an Excel or CSV participant roster, fine-tune typography and field placement in a live visual editor, preview personalized emails with real spreadsheet data, and batch-export & email hundreds of certificates in minutes—with zero cloud lock-in and complete data privacy.
 
 ---
 
 ## Key Features
 
-- **Visual Template Editor:** Configure X/Y coordinates, font family, font size, weight, color, text alignment, letter spacing, and optional cover boxes live in the app.
-- **Bulk Generation (Excel & CSV):** Import recipient data from `.xlsx` or `.csv` files (`xlsx`) and batch-generate individual PDFs automatically.
-- **QR Code Embedding:** Generate and place dynamic QR codes on certificates for verification or linking.
-- **Project & History Management:** Organize different events or cohorts into separate projects and review past generation runs in the History view.
-- **Custom Typography:** Comes bundled with **Playfair Display** and **Inter**, with support for adding custom `.ttf` / `.otf` fonts.
-- **Cross-Platform Packaging:** Ready to build distributable installers for Windows (`.exe`), macOS, and Linux via `electron-builder`.
+- **100% Offline Certificate Generation:** Generate individual and combined PDFs completely offline. Internet access is only required when sending emails.
+- **Visual Template Editor:** Configure X/Y coordinates, font family, font size, weight, color, alignment, letter spacing, and optional cover boxes live.
+- **Excel & CSV Import with Auto-Mapping:** Import `.xlsx` or `.csv` files, auto-detect Name and Email columns, validate email syntax, and flag duplicates or missing records.
+- **Email Automation & Live Preview:**
+  - Rich/HTML email composer with predefined variables (`{{name}}`, `{{email}}`, `{{event_name}}`, `{{certificate_id}}`, `{{organization_name}}`, `{{sender_name}}`, `{{department}}`, `{{date}}`) plus automatic custom variables from your spreadsheet columns.
+  - Real-time desktop and mobile email preview using actual imported records.
+  - Optional subtle CertiFlow email attribution (`Certificate generated and delivered using CertiFlow.`), toggleable per template.
+- **Controlled Email Queue:** Sequential throttled delivery with **Pause**, **Resume**, **Cancel**, and **Retry Failed** (never resending already submitted emails).
+- **Clean PDFs:** Generated PDF certificates contain **zero** watermarks, logos, or automatic CertiFlow branding.
+- **Project & Batch History:** Organize events into projects and inspect per-recipient PDF and email delivery status in Batch History.
 
 ---
 
-## Roadmap
+## Installation
 
-- [x] Offline PDF generation engine (`pdf-lib` + `@pdf-lib/fontkit`)
-- [x] Visual Template Editor & live field positioning
-- [x] Excel / CSV data import & Bulk Generator
-- [x] Project management & generation history
-- [x] QR code generation support
-- [ ] **Mail Automation** *(In Progress)* — Automated bulk email dispatch with personalized certificate attachments directly from CertiFlow.
+### Windows Installer (Recommended)
+1. Download `CertiFlow-Setup-1.0.0.exe` from the release artifacts (`dist/`).
+2. Run the installer and follow the setup wizard.
+3. Launch **CertiFlow** from the Start Menu or Desktop shortcut.
 
----
-
-## Getting Started
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) 18+
-- npm
-
-### 1. Install Dependencies
+### From Source (Development)
+Requires [Node.js](https://nodejs.org) 18+.
 
 ```bash
 git clone https://github.com/raw-swag/certiflow.git
 cd certiflow
 npm install
-```
-
-### 2. Run in Development Mode
-
-```bash
 npm run dev
 ```
 
-This launches CertiFlow in a live-reloading Electron window.
-
-### 3. Build & Run Locally
-
+To build the Windows installer from source:
 ```bash
-npm run build
-npm run electron
-```
-
-### 4. Build Distributable Installers
-
-```bash
-# Windows (.exe)
 npm run dist:win
-
-# macOS
-npm run dist:mac
-
-# Linux
-npm run dist:linux
-```
-
-Installers are output to the `dist/` directory.
-
-### 5. Test PDF Generation (Headless)
-
-You can verify the PDF generation pipeline without launching the Electron UI:
-
-```bash
-npm run test:pdf
-```
-
-This runs `test/manual-generate.ts` and outputs a sample PDF to `test-output/`.
-
----
-
-## Project Structure
-
-```text
-src/
-  main/                 Electron main process (window, IPC handlers, settings store)
-    services/           PDF generation, bulk generation, Excel import, projects, templates
-  preload/              Secure contextBridge API exposed to the renderer
-  renderer/             React + Tailwind CSS frontend (Vite)
-    src/
-      components/       Reusable UI components
-      pages/            Dashboard, Projects, Template Editor, Data Import, Bulk Generator, History, Settings
-  shared/               Shared TypeScript types and default configurations
-resources/
-  template/             Bundled default certificate template PNG
-  fonts/                Bundled default font files (Playfair Display, Inter)
-test/                   Manual PDF generation test scripts
 ```
 
 ---
 
-## Contributing
+## Gmail SMTP Setup
 
-Contributions, issues, and feature requests are welcome! If you'd like to help build the **Mail Automation** module or improve the Template Editor, feel free to fork the repo and open a pull request.
+1. Enable **2-Step Verification** on your Google Account.
+2. Go to **Google Account → Security → App passwords** and generate a 16-character App Password for **Mail**.
+3. In CertiFlow, open **Email Automation → 1. Gmail Account**.
+4. Enter your Gmail address, the 16-character App Password, SMTP host (`smtp.gmail.com`), port (`465` SSL/TLS), and your Sender Display Name.
+5. Click **Save Credentials**, then **Test Connection** and **Send Test Email** to verify.
 
-If you find CertiFlow useful, consider giving it a **Star** on GitHub!
+---
+
+## Usage Guide
+
+1. **Create or Open a Project** in **My Projects**.
+2. **Template & Fields:** Upload your certificate template and position dynamic fields (`name`, `certificate_id`, etc.).
+3. **Data & Mapping:** Import your `.xlsx` or `.csv` spreadsheet and verify column mappings.
+4. **Bulk Generator** *(offline)*: Generate all personalized PDFs to your output folder.
+5. **Email Automation:** Design your email template, preview it with real recipient data, and click **Generate & Send Emails** to deliver certificates one-to-one.
+6. **Batch History:** Track submitted, failed, and skipped emails, open generated PDFs, and retry any failed deliveries.
+
+---
+
+## Security & Privacy
+
+- **Local-First Architecture:** All spreadsheets, templates, and generated PDFs stay on your machine.
+- **Encrypted Credentials:** Gmail App Passwords are encrypted locally using Electron `safeStorage` and are never exposed to the renderer UI or logs.
+- **HTML Escaping:** Imported spreadsheet values are HTML-escaped before rendering in emails, and live previews run inside a sandboxed `<iframe>`.
+- **One-to-One Delivery:** Each recipient receives an individual email with only their own certificate attached.
+
+---
+
+## Known Limitations
+
+- Currently supports **Gmail SMTP** (App Password authentication); OAuth2 and other SMTP providers are not yet bundled.
+- Unattended background sending requires the application window to remain open while the queue is running.
+- Windows installer (`CertiFlow-Setup-1.0.0.exe`) is unsigned; Windows SmartScreen may prompt on first run.
+
+---
+
+## Version 1.0.0 Release Notes
+
+- Initial official release of **CertiFlow** (`com.certiflow.app`).
+- Complete offline bulk PDF certificate generation engine (`pdf-lib` + `@pdf-lib/fontkit`).
+- Integrated **Email Automation** module with Gmail SMTP, dynamic variable picker, live desktop/mobile preview, and resilient delivery queue.
+- Extended **Batch History** with per-recipient email tracking and retry support.
+- Official CertiFlow product branding and About section.

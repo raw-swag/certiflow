@@ -9,6 +9,7 @@ import { ProjectsPage } from './pages/ProjectsPage'
 import { TemplateEditorPage } from './pages/TemplateEditorPage'
 import { DataImportPage } from './pages/DataImportPage'
 import { BulkGeneratorPage } from './pages/BulkGeneratorPage'
+import { EmailAutomationPage } from './pages/EmailAutomationPage'
 import { HistoryPage } from './pages/HistoryPage'
 import { SettingsPage } from './pages/SettingsPage'
 
@@ -204,6 +205,21 @@ export function App(): React.ReactElement {
             onSaveProject={handleSaveProject}
             onProjectReload={handleReloadProject}
             onViewHistory={() => setPage('history')}
+          />
+        )}
+
+        {page === 'email' && activeProject && (
+          <EmailAutomationPage
+            project={activeProject}
+            settings={settings}
+            records={records}
+            columns={columns}
+            mapping={mapping}
+            onSaveProject={handleSaveProject}
+            onReloadSettings={async () => {
+              const s = await window.certStudio.getAppSettings()
+              setSettings(s)
+            }}
           />
         )}
 
