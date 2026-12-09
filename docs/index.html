@@ -272,7 +272,6 @@
     // Windows installer is attached to the v1.0.0 release.
     (() => {
       const installerName = "CertiFlow-Setup-1.0.0.exe";
-      const expectedUrl = "https://github.com/raw-swag/certiflow/releases/latest/download/CertiFlow-Setup-1.0.0.exe";
       const status = document.getElementById("download-status");
       const links = Array.from(document.querySelectorAll("[data-installer-download]"));
 
@@ -315,7 +314,7 @@
           const release = await response.json();
           const asset = Array.isArray(release.assets)
             ? release.assets.find((item) => {
-                if (item.name !== installerName || Number(item.size) <= 0) return false;
+                if (item.name !== installerName || Number(item.size) <= 0 || item.state !== "uploaded") return false;
                 try {
                   const assetUrl = new URL(item.browser_download_url);
                   return assetUrl.pathname.endsWith(
