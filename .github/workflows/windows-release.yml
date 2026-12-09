@@ -4,20 +4,29 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to build and publish"
+        required: true
+        default: "v1.0.0"
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: certiflow-release-${{ github.ref_name }}
+  group: certiflow-release-${{ github.event.inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build-and-release:
     name: Build Windows x64 installer and publish release
     runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
-      - name: Check out tagged source
+      - name: Check out source
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -32,6 +41,15 @@ jobs:
       - name: Type-check application
         run: npm run typecheck
 
+      - name: Validate release version
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          $expectedTag = "v$($package.version)"
+          if ($env:RELEASE_TAG -ne $expectedTag) {
+            throw "Requested tag $env:RELEASE_TAG does not match package version $expectedTag."
+          }
+
       - name: Build Windows NSIS installer
         run: npm run dist:win
 
@@ -39,11 +57,6 @@ jobs:
         shell: pwsh
         run: |
           $package = Get-Content package.json -Raw | ConvertFrom-Json
-          $expectedTag = "v$($package.version)"
-          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
-            throw "Tag $env:GITHUB_REF_NAME does not match package version $expectedTag."
-          }
-
           $installer = "dist/CertiFlow-Setup-$($package.version).exe"
           if (!(Test-Path $installer)) {
             throw "Expected installer was not generated: $installer"
@@ -70,14 +83,12 @@ jobs:
 
       - name: Create release if needed and upload installer
         uses: actions/github-script@v7
-        env:
-          PACKAGE_VERSION: ${{ github.ref_name }}
         with:
           script: |
             const fs = require("fs");
             const path = require("path");
             const version = require("./package.json").version;
-            const tag = context.ref.replace("refs/tags/", "");
+            const tag = process.env.RELEASE_TAG;
             const expectedTag = `v${version}`;
             if (tag !== expectedTag) {
               throw new Error(`Tag ${tag} does not match package version ${expectedTag}.`);
@@ -102,6 +113,7 @@ jobs:
                 owner,
                 repo,
                 tag_name: tag,
+                target_commitish: context.sha,
                 name: `CertiFlow ${tag}`,
                 body: `Official Windows x64 installer for CertiFlow ${tag}. Built from the tagged source using the repository's electron-builder configuration.`,
                 draft: false,
@@ -129,4 +141,41 @@ jobs:
               data: fs.createReadStream(assetPath)
             });
 
-            core.info(`Published ${assetName} (${stat.size} bytes) to ${release.html_url}`);
+            const verifiedRelease = await github.rest.repos.getRelease({ owner, repo, release_id: release.id });
+            const uploaded = verifiedRelease.data.assets.find((asset) =>
+              asset.name === assetName && asset.state === "uploaded" && asset.size === stat.size
+            );
+            if (!uploaded) {
+              throw new Error("GitHub did not confirm the complete installer asset upload.");
+            }
+
+            core.info(`Published ${assetName} (${stat.size} bytes) to ${verifiedRelease.data.html_url}`);
+
+      - name: Verify public installer download
+        shell: pwsh
+        run: |
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/CertiFlow-Setup-1.0.0.exe"
+          $handler = New-Object System.Net.Http.HttpClientHandler
+          $handler.AllowAutoRedirect = $true
+          $client = New-Object System.Net.Http.HttpClient($handler)
+          try {
+            $response = $client.GetAsync($url).GetAwaiter().GetResult()
+            if (!$response.IsSuccessStatusCode) {
+              throw "Public asset request failed: HTTP $([int]$response.StatusCode)"
+            }
+
+            $mediaType = $response.Content.Headers.ContentType.MediaType
+            if ($mediaType -eq "text/html") {
+              throw "Public asset URL returned HTML instead of an executable."
+            }
+
+            $bytes = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+            if ($bytes.Length -le 0 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
+              throw "Public download did not return a non-empty Windows PE executable."
+            }
+
+            Write-Host "Public URL verified after redirects: HTTP $([int]$response.StatusCode), $($bytes.Length) bytes, content-type $mediaType."
+          } finally {
+            $client.Dispose()
+            $handler.Dispose()
+          }
