@@ -111,6 +111,17 @@ test/                   PDF regression and email automation unit tests
 
 ---
 
+## GitHub Pages Website
+
+The official CertiFlow product website is located in `docs/` (`docs/index.html` and `docs/assets/`).
+
+To publish it with GitHub Pages:
+1. Open your repository on GitHub and go to **Settings → Pages**.
+2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
+3. Select branch **`main`** and folder **`/docs`**, then click **Save**.
+
+---
+
 ## Known Limitations
 
 - Currently supports **Gmail SMTP** (App Password authentication); OAuth2 and other SMTP providers are not yet bundled.

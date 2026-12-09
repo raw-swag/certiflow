@@ -11,6 +11,7 @@ import type {
 } from '@shared/types'
 import { getProject, saveProject } from './projectService'
 import {
+  createBatchRenderContext,
   renderCertificatePdfBytes,
   resolveRecordFieldValues
 } from './pdfGeneratorService'
@@ -106,6 +107,8 @@ export async function runBulkGeneration(
       ? Math.max(0, project.numbering.currentCounter - project.numbering.startNumber)
       : 0
 
+  const batchCtx = await createBatchRenderContext(project, template)
+
   for (let i = 0; i < recordsToProcess.length; i++) {
     const jobState = activeJobs.get(jobId)
     if (jobState?.cancelled) {
@@ -151,7 +154,7 @@ export async function runBulkGeneration(
         // 'overwrite' proceeds to write targetPath
       }
 
-      const pdfBytes = await renderCertificatePdfBytes(project, template, resolved)
+      const pdfBytes = await renderCertificatePdfBytes(project, template, resolved, batchCtx)
       await fs.writeFile(targetPath, pdfBytes)
       generatedFiles.push(targetPath)
 

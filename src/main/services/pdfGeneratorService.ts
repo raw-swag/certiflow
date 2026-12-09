@@ -27,6 +27,89 @@ interface EmbeddedFontSet {
   bold: PDFFont
 }
 
+interface CachedFontBytes {
+  key: string
+  regBytes: Uint8Array
+  boldBytes?: Uint8Array
+  needRegular: boolean
+  needBold: boolean
+}
+
+export interface BatchRenderContext {
+  templateBytes: Uint8Array
+  cachedFonts: CachedFontBytes[]
+}
+
+export async function createBatchRenderContext(
+  project: CertificateProject,
+  template: CertificateTemplate
+): Promise<BatchRenderContext> {
+  if (!existsSync(template.filePath)) {
+    throw new Error(`Template file not found: ${template.fileName}`)
+  }
+  const templateBytes = new Uint8Array(await fs.readFile(template.filePath))
+  const allFonts = [...getAppSettings().globalFonts, ...project.fonts]
+
+  // Determine which font families & weights are actually used by enabled fields
+  const enabledFields = project.fields.filter((f) => f.enabled)
+  const usedWeights = new Map<string, { regular: boolean; bold: boolean }>()
+  for (const field of enabledFields) {
+    const entry = usedWeights.get(field.fontFamily) || { regular: false, bold: false }
+    if (field.fontWeight === 'bold') entry.bold = true
+    else entry.regular = true
+    usedWeights.set(field.fontFamily, entry)
+  }
+
+  const cachedFonts: CachedFontBytes[] = []
+  for (const def of allFonts) {
+    const weights = usedWeights.get(def.key)
+    // Always keep at least the first font available as fallback
+    if (!weights && cachedFonts.length > 0) continue
+    if (!existsSync(def.regularPath)) continue
+    try {
+      const needRegular = weights ? weights.regular : true
+      const needBold = weights ? weights.bold : false
+      const regBytes = new Uint8Array(await fs.readFile(def.regularPath))
+      let boldBytes: Uint8Array | undefined
+      if (needBold && def.boldPath && existsSync(def.boldPath)) {
+        boldBytes = new Uint8Array(await fs.readFile(def.boldPath))
+      }
+      cachedFonts.push({ key: def.key, regBytes, boldBytes, needRegular, needBold })
+    } catch {
+      // Skip unreadable font
+    }
+  }
+
+  return { templateBytes, cachedFonts }
+}
+
+async function embedFontsFromCache(
+  pdfDoc: PDFDocument,
+  cachedFonts: CachedFontBytes[]
+): Promise<Map<string, EmbeddedFontSet>> {
+  const map = new Map<string, EmbeddedFontSet>()
+  for (const entry of cachedFonts) {
+    try {
+      let regular: PDFFont | undefined
+      let bold: PDFFont | undefined
+      if (entry.needRegular || !entry.boldBytes) {
+        regular = await pdfDoc.embedFont(entry.regBytes, { subset: true })
+      }
+      if (entry.needBold && entry.boldBytes) {
+        bold = await pdfDoc.embedFont(entry.boldBytes, { subset: true })
+      }
+      const fallback = regular || bold!
+      map.set(entry.key, {
+        regular: regular || fallback,
+        bold: bold || fallback
+      })
+    } catch {
+      // Skip unreadable font
+    }
+  }
+  return map
+}
+
 async function embedAllFonts(
   pdfDoc: PDFDocument,
   fontDefs: FontDefinition[]
@@ -234,16 +317,19 @@ export function resolveRecordFieldValues(
 export async function renderCertificatePdfBytes(
   project: CertificateProject,
   template: CertificateTemplate,
-  resolvedValues: Record<string, string>
+  resolvedValues: Record<string, string>,
+  batchCtx?: BatchRenderContext
 ): Promise<Uint8Array> {
-  if (!existsSync(template.filePath)) {
+  if (!batchCtx && !existsSync(template.filePath)) {
     throw new Error(`Template file not found: ${template.fileName}`)
   }
 
   const pdfDoc = await PDFDocument.create()
   pdfDoc.registerFontkit(fontkit)
 
-  const templateBytes = await fs.readFile(template.filePath)
+  const templateBytes = batchCtx
+    ? batchCtx.templateBytes
+    : new Uint8Array(await fs.readFile(template.filePath))
   let page: PDFPage
 
   if (template.type === 'pdf') {
@@ -264,8 +350,9 @@ export async function renderCertificatePdfBytes(
     })
   }
 
-  const allFonts = [...getAppSettings().globalFonts, ...project.fonts]
-  const embeddedFonts = await embedAllFonts(pdfDoc, allFonts)
+  const embeddedFonts = batchCtx
+    ? await embedFontsFromCache(pdfDoc, batchCtx.cachedFonts)
+    : await embedAllFonts(pdfDoc, [...getAppSettings().globalFonts, ...project.fonts])
 
   for (const field of project.fields) {
     if (!field.enabled) continue
