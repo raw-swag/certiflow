@@ -69,17 +69,30 @@ jobs:
 
           $stream = [System.IO.File]::OpenRead((Resolve-Path $installer))
           try {
-            $signature = New-Object byte[] 2
-            [void]$stream.Read($signature, 0, 2)
+            if ($stream.Length -lt 256) { throw "Installer is too small to be a valid PE executable." }
+            $dosSignature = New-Object byte[] 2
+            [void]$stream.Read($dosSignature, 0, 2)
+            if ($dosSignature[0] -ne 0x4D -or $dosSignature[1] -ne 0x5A) {
+              throw "Installer is missing the DOS MZ signature."
+            }
+            $stream.Position = 0x3C
+            $offsetBytes = New-Object byte[] 4
+            [void]$stream.Read($offsetBytes, 0, 4)
+            $peOffset = [BitConverter]::ToInt32($offsetBytes, 0)
+            if ($peOffset -lt 64 -or $peOffset + 4 -gt $stream.Length) {
+              throw "Installer has an invalid PE header offset."
+            }
+            $stream.Position = $peOffset
+            $peSignature = New-Object byte[] 4
+            [void]$stream.Read($peSignature, 0, 4)
+            if ([System.Text.Encoding]::ASCII.GetString($peSignature) -ne "PE`0`0") {
+              throw "Installer is not a valid Windows PE executable."
+            }
           } finally {
             $stream.Dispose()
           }
 
-          if ($signature[0] -ne 0x4D -or $signature[1] -ne 0x5A) {
-            throw "Installer does not have a valid Windows PE/DOS MZ signature."
-          }
-
-          Write-Host "Verified $installer ($($file.Length) bytes)."
+          Write-Host "Verified Windows PE installer $installer ($($file.Length) bytes)."
 
       - name: Create release if needed and upload installer
         uses: actions/github-script@v7
@@ -159,9 +172,13 @@ jobs:
           $handler.AllowAutoRedirect = $true
           $client = New-Object System.Net.Http.HttpClient($handler)
           try {
-            $response = $client.GetAsync($url).GetAwaiter().GetResult()
+            $response = $client.GetAsync(
+              $url,
+              [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead
+            ).GetAwaiter().GetResult()
+
             if (!$response.IsSuccessStatusCode) {
-              throw "Public asset request failed: HTTP $([int]$response.StatusCode)"
+              throw "Public asset request failed after redirects: HTTP $([int]$response.StatusCode)"
             }
 
             $mediaType = $response.Content.Headers.ContentType.MediaType
@@ -169,12 +186,23 @@ jobs:
               throw "Public asset URL returned HTML instead of an executable."
             }
 
-            $bytes = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-            if ($bytes.Length -le 0 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
-              throw "Public download did not return a non-empty Windows PE executable."
+            $length = $response.Content.Headers.ContentLength
+            if ($null -ne $length -and $length -le 0) {
+              throw "Public installer response has an empty Content-Length."
             }
 
-            Write-Host "Public URL verified after redirects: HTTP $([int]$response.StatusCode), $($bytes.Length) bytes, content-type $mediaType."
+            $stream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+            try {
+              $signature = New-Object byte[] 2
+              $read = $stream.Read($signature, 0, 2)
+              if ($read -ne 2 -or $signature[0] -ne 0x4D -or $signature[1] -ne 0x5A) {
+                throw "Public download is not a Windows executable (missing MZ signature)."
+              }
+            } finally {
+              $stream.Dispose()
+            }
+
+            Write-Host "Public installer verified after redirects: HTTP $([int]$response.StatusCode), size $length bytes, content-type $mediaType."
           } finally {
             $client.Dispose()
             $handler.Dispose()
