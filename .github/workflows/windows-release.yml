@@ -1,0 +1,132 @@
+name: Build and publish Windows installer
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: certiflow-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build Windows x64 installer and publish release
+    runs-on: windows-latest
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check application
+        run: npm run typecheck
+
+      - name: Build Windows NSIS installer
+        run: npm run dist:win
+
+      - name: Verify installer output
+        shell: pwsh
+        run: |
+          $package = Get-Content package.json -Raw | ConvertFrom-Json
+          $expectedTag = "v$($package.version)"
+          if ($env:GITHUB_REF_NAME -ne $expectedTag) {
+            throw "Tag $env:GITHUB_REF_NAME does not match package version $expectedTag."
+          }
+
+          $installer = "dist/CertiFlow-Setup-$($package.version).exe"
+          if (!(Test-Path $installer)) {
+            throw "Expected installer was not generated: $installer"
+          }
+
+          $file = Get-Item $installer
+          if ($file.Length -le 0) {
+            throw "Installer is empty: $installer"
+          }
+
+          $stream = [System.IO.File]::OpenRead((Resolve-Path $installer))
+          try {
+            $signature = New-Object byte[] 2
+            [void]$stream.Read($signature, 0, 2)
+          } finally {
+            $stream.Dispose()
+          }
+
+          if ($signature[0] -ne 0x4D -or $signature[1] -ne 0x5A) {
+            throw "Installer does not have a valid Windows PE/DOS MZ signature."
+          }
+
+          Write-Host "Verified $installer ($($file.Length) bytes)."
+
+      - name: Create release if needed and upload installer
+        uses: actions/github-script@v7
+        env:
+          PACKAGE_VERSION: ${{ github.ref_name }}
+        with:
+          script: |
+            const fs = require("fs");
+            const path = require("path");
+            const version = require("./package.json").version;
+            const tag = context.ref.replace("refs/tags/", "");
+            const expectedTag = `v${version}`;
+            if (tag !== expectedTag) {
+              throw new Error(`Tag ${tag} does not match package version ${expectedTag}.`);
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const assetName = `CertiFlow-Setup-${version}.exe`;
+            const assetPath = path.join(process.cwd(), "dist", assetName);
+            const stat = fs.statSync(assetPath);
+            if (!stat.isFile() || stat.size <= 0) {
+              throw new Error("The generated installer is missing or empty.");
+            }
+
+            let release;
+            try {
+              const response = await github.rest.repos.getReleaseByTag({ owner, repo, tag });
+              release = response.data;
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              const response = await github.rest.repos.createRelease({
+                owner,
+                repo,
+                tag_name: tag,
+                name: `CertiFlow ${tag}`,
+                body: `Official Windows x64 installer for CertiFlow ${tag}. Built from the tagged source using the repository's electron-builder configuration.`,
+                draft: false,
+                prerelease: false
+              });
+              release = response.data;
+            }
+
+            const existing = release.assets.find((asset) => asset.name === assetName);
+            if (existing) {
+              throw new Error(
+                `Release already contains ${assetName} (asset id ${existing.id}, ${existing.size} bytes). Refusing to overwrite it; inspect the existing asset first.`
+              );
+            }
+
+            await github.rest.repos.uploadReleaseAsset({
+              owner,
+              repo,
+              release_id: release.id,
+              name: assetName,
+              headers: {
+                "content-type": "application/vnd.microsoft.portable-executable",
+                "content-length": stat.size
+              },
+              data: fs.createReadStream(assetPath)
+            });
+
+            core.info(`Published ${assetName} (${stat.size} bytes) to ${release.html_url}`);
