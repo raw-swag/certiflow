@@ -94,7 +94,9 @@ export const TemplateEditorPage: React.FC<TemplateEditorPageProps> = ({
       setSelectedTemplateId(tpl.id)
       toast.success(`Template "${tpl.name}" added`)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to add template')
+      const raw = err instanceof Error ? err.message : 'Failed to add template'
+      const clean = raw.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, '')
+      toast.error(clean || 'Failed to add template')
     }
   }
 
@@ -291,8 +293,10 @@ export const TemplateEditorPage: React.FC<TemplateEditorPageProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.3, +(z - 0.1).toFixed(2)))}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+            onClick={() => setZoom((z) => Math.max(0.1, +(z - 0.05).toFixed(2)))}
+            disabled={zoom <= 0.1}
+            aria-label="Zoom out"
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -301,8 +305,10 @@ export const TemplateEditorPage: React.FC<TemplateEditorPageProps> = ({
           </span>
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.min(2, +(z + 0.1).toFixed(2)))}
-            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+            onClick={() => setZoom((z) => Math.min(1, +(z + 0.05).toFixed(2)))}
+            disabled={zoom >= 1}
+            aria-label="Zoom in"
+            className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ZoomIn className="w-4 h-4" />
           </button>
