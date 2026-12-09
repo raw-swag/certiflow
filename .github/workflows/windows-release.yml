@@ -151,7 +151,7 @@ jobs:
                 "content-type": "application/vnd.microsoft.portable-executable",
                 "content-length": stat.size
               },
-              data: fs.createReadStream(assetPath)
+              data: fs.readFileSync(assetPath)
             });
 
             const verifiedRelease = await github.rest.repos.getRelease({ owner, repo, release_id: release.id });
@@ -186,23 +186,37 @@ jobs:
               throw "Public asset URL returned HTML instead of an executable."
             }
 
-            $length = $response.Content.Headers.ContentLength
-            if ($null -ne $length -and $length -le 0) {
-              throw "Public installer response has an empty Content-Length."
-            }
-
-            $stream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+            $memory = New-Object System.IO.MemoryStream
             try {
-              $signature = New-Object byte[] 2
-              $read = $stream.Read($signature, 0, 2)
-              if ($read -ne 2 -or $signature[0] -ne 0x4D -or $signature[1] -ne 0x5A) {
-                throw "Public download is not a Windows executable (missing MZ signature)."
-              }
+              $stream = $response.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+              $stream.CopyTo($memory)
+              $bytes = $memory.ToArray()
             } finally {
-              $stream.Dispose()
+              $memory.Dispose()
             }
 
-            Write-Host "Public installer verified after redirects: HTTP $([int]$response.StatusCode), size $length bytes, content-type $mediaType."
+            if ($bytes.Length -le 256) {
+              throw "Public installer response is empty or too small ($($bytes.Length) bytes)."
+            }
+            if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
+              throw "Public download is not a Windows executable (missing MZ signature)."
+            }
+
+            $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+            if ($peOffset -lt 64 -or $peOffset + 4 -gt $bytes.Length) {
+              throw "Public download contains an invalid PE header offset."
+            }
+            $peSignature = [System.Text.Encoding]::ASCII.GetString($bytes, $peOffset, 4)
+            if ($peSignature -ne "PE`0`0") {
+              throw "Public download does not contain a valid Windows PE signature."
+            }
+
+            $headerLength = $response.Content.Headers.ContentLength
+            if ($null -ne $headerLength -and $headerLength -ne $bytes.Length) {
+              throw "Public response length ($($bytes.Length)) differs from Content-Length ($headerLength)."
+            }
+
+            Write-Host "Public installer verified after redirects: HTTP $([int]$response.StatusCode), $($bytes.Length) bytes, content-type $mediaType."
           } finally {
             $client.Dispose()
             $handler.Dispose()
