@@ -314,11 +314,17 @@
 
           const release = await response.json();
           const asset = Array.isArray(release.assets)
-            ? release.assets.find((item) =>
-                item.name === installerName &&
-                Number(item.size) > 0 &&
-                item.browser_download_url === expectedUrl
-              )
+            ? release.assets.find((item) => {
+                if (item.name !== installerName || Number(item.size) <= 0) return false;
+                try {
+                  const assetUrl = new URL(item.browser_download_url);
+                  return assetUrl.pathname.endsWith(
+                    "/releases/download/v1.0.0/" + installerName
+                  );
+                } catch {
+                  return false;
+                }
+              })
             : null;
 
           if (!asset) {
