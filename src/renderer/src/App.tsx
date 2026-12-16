@@ -22,18 +22,21 @@ export function App(): React.ReactElement {
   // Active dataset in memory for the active project
   const [records, setRecords] = useState<DataRecord[]>([])
   const [columns, setColumns] = useState<string[]>([])
+  const [appVersion, setAppVersion] = useState<string>('1.0.0')
   const [mapping, setMapping] = useState<Record<string, string>>({})
   const [sourceType, setSourceType] = useState<
     'excel' | 'csv' | 'paste-list' | 'paste-structured'
   >('excel')
 
   const loadInitial = async () => {
-    const [appSettings, projectList] = await Promise.all([
+    const [appSettings, projectList, version] = await Promise.all([
       window.certStudio.getAppSettings(),
-      window.certStudio.listProjects()
+      window.certStudio.listProjects(),
+      window.certStudio.getAppVersion()
     ])
     setSettings(appSettings)
     setProjects(projectList)
+    setAppVersion(version)
   }
 
   useEffect(() => {
@@ -143,6 +146,7 @@ export function App(): React.ReactElement {
         onNavigate={setPage}
         activeProject={activeProject}
         recordCount={records.length}
+        appVersion={appVersion}
       />
 
       <main className="flex-1 overflow-y-auto min-w-0">
@@ -228,7 +232,11 @@ export function App(): React.ReactElement {
         )}
 
         {page === 'settings' && (
-          <SettingsPage settings={settings} onSaveSettings={handleSaveSettings} />
+          <SettingsPage
+            settings={settings}
+            appVersion={appVersion}
+            onSaveSettings={handleSaveSettings}
+          />
         )}
       </main>
     </div>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — CertiFlow</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; line-height: 1.6; max-width: 820px; margin: 2rem auto; padding: 0 1.25rem; color: #1e293b; }
+    h1, h2 { color: #0f172a; }
+    a { color: #2563eb; }
+    nav { margin-bottom: 2rem; font-size: 0.95rem; }
+    nav a { margin-right: 1rem; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="code-signing-policy.html">Code Signing Policy</a>
+    <a href="https://github.com/raw-swag/certiflow">GitHub Repository</a>
+    <a href="https://github.com/raw-swag/certiflow/releases/tag/v1.0.0">v1.0.0 Release</a>
+  </nav>
+
+  <h1>CertiFlow Privacy Policy</h1>
+  <p><strong>Effective Date:</strong> December 17, 2026</p>
+
+  <h2>1. Local-First Data Processing</h2>
+  <ul>
+    <li><strong>Spreadsheet Data:</strong> Excel and CSV recipient data is processed locally on your device.</li>
+    <li><strong>Templates:</strong> Certificate templates are stored locally on your device.</li>
+    <li><strong>Generated PDFs:</strong> Generated certificate PDFs are saved locally to your chosen output folder.</li>
+  </ul>
+
+  <h2>2. Credentials &amp; Security</h2>
+  <p>
+    Gmail SMTP credentials (such as your email address and App Password) are encrypted locally on your device using Electron's <code>safeStorage</code> API.
+  </p>
+
+  <h2>3. Telemetry &amp; Developer Servers</h2>
+  <ul>
+    <li>No analytics or telemetry are intentionally collected by CertiFlow.</li>
+    <li>No user data is sent to developer-controlled servers.</li>
+  </ul>
+
+  <h2>4. Email Delivery (Internet Access)</h2>
+  <p>
+    When you explicitly initiate email delivery, the selected recipient information (email address, subject, message body) and generated PDF attachments are transmitted through your configured Gmail SMTP service. Email transmission therefore requires an active internet connection.
+  </p>
+
+  <h2>5. Contact</h2>
+  <p>
+    For privacy or security questions, please open an issue on the <a href="https://github.com/raw-swag/certiflow">CertiFlow GitHub repository</a>.
+  </p>
+</body>
+</html>

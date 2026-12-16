@@ -14,6 +14,8 @@ const api: UniversalCertificateAPI = {
   getAppSettings: () => ipcRenderer.invoke('app:getSettings'),
   saveAppSettings: (partial: Partial<AppSettings>) =>
     ipcRenderer.invoke('app:saveSettings', partial),
+  getAppVersion: () => ipcRenderer.invoke('app:getVersion'),
+  openExternalUrl: (url: string) => ipcRenderer.invoke('app:openExternalUrl', url),
 
   listProjects: () => ipcRenderer.invoke('projects:list'),
   getProject: (projectId: string) => ipcRenderer.invoke('projects:get', projectId),

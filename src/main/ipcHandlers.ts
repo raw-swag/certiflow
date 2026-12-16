@@ -1,4 +1,4 @@
-import { ipcMain, dialog, shell, BrowserWindow } from 'electron'
+import { app, ipcMain, dialog, shell, BrowserWindow } from 'electron'
 import fs from 'fs/promises'
 import { join, basename, extname } from 'path'
 import { randomUUID } from 'crypto'
@@ -227,6 +227,30 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('email:cancelBatch', (_e, batchId: string) => {
     cancelEmailBatch(batchId)
+  })
+
+  ipcMain.handle('app:getVersion', () => app.getVersion())
+
+  const ALLOWED_EXTERNAL_URLS = new Set([
+    'https://www.saugatrauniyar.com.np/',
+    'https://raw-swag.github.io/certiflow/',
+    'https://github.com/raw-swag/certiflow',
+    'https://github.com/raw-swag/certiflow/issues/new'
+  ])
+
+  ipcMain.handle('app:openExternalUrl', async (_e, url: string) => {
+    if (!ALLOWED_EXTERNAL_URLS.has(url)) {
+      return { success: false, error: 'URL is not in the allowed external links list.' }
+    }
+    try {
+      await shell.openExternal(url)
+      return { success: true }
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Failed to open external URL.'
+      }
+    }
   })
 
   ipcMain.handle(

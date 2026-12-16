@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath Artifact Configuration for CertiFlow (Windows NSIS Installer)
+  Upload this configuration to your SignPath Project's Artifact Configuration.
+  Note: actions/upload-artifact@v4 wraps uploaded files in a ZIP archive.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file name="CertiFlow-Setup-*.exe" />
+  </zip-file>
+</artifact-configuration>

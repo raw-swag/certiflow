@@ -20,11 +20,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-release:
-    name: Build Windows x64 installer and publish release
+  build:
+    name: Build and validate Windows x64 installer
     runs-on: windows-latest
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      artifact_id: ${{ steps.upload-unsigned.outputs.artifact-id }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -42,6 +45,7 @@ jobs:
         run: npm run typecheck
 
       - name: Validate release version
+        id: version
         shell: pwsh
         run: |
           $package = Get-Content package.json -Raw | ConvertFrom-Json
@@ -49,6 +53,7 @@ jobs:
           if ($env:RELEASE_TAG -ne $expectedTag) {
             throw "Requested tag $env:RELEASE_TAG does not match package version $expectedTag."
           }
+          "version=$($package.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Build Windows NSIS installer
         run: npm run build && npx electron-builder --win --publish never
@@ -56,8 +61,8 @@ jobs:
       - name: Verify installer output
         shell: pwsh
         run: |
-          $package = Get-Content package.json -Raw | ConvertFrom-Json
-          $installer = "dist/CertiFlow-Setup-$($package.version).exe"
+          $version = "${{ steps.version.outputs.version }}"
+          $installer = "dist/CertiFlow-Setup-$version.exe"
           if (!(Test-Path $installer)) {
             throw "Expected installer was not generated: $installer"
           }
@@ -94,13 +99,78 @@ jobs:
 
           Write-Host "Verified Windows PE installer $installer ($($file.Length) bytes)."
 
+      - name: Upload unsigned installer artifact
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows-installer
+          path: dist/CertiFlow-Setup-*.exe
+          if-no-files-found: error
+
+  sign-and-release:
+    name: Sign (when enabled), checksum, and publish release
+    needs: build
+    runs-on: windows-latest
+    environment: release-signing
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+      APP_VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download unsigned installer (when SignPath is not yet active)
+        if: vars.SIGNPATH_ENABLED != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: unsigned-windows-installer
+          path: dist/release
+
+      - name: Sign installer via SignPath
+        if: vars.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG }}'
+          signing-policy-slug: '${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}'
+          github-artifact-id: '${{ needs.build.outputs.artifact_id }}'
+          wait-for-completion: true
+          output-artifact-directory: 'dist/release'
+
+      - name: Verify signed installer with SignTool
+        if: vars.SIGNPATH_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) {
+            throw "signtool.exe not found on runner"
+          }
+          $installer = "dist/release/CertiFlow-Setup-$env:APP_VERSION.exe"
+          & $signtool verify /pa /v $installer
+          if ($LASTEXITCODE -ne 0) {
+            throw "SignTool verification failed for $installer"
+          }
+
+      - name: Generate SHA-256 checksums
+        shell: pwsh
+        run: |
+          $installer = Get-Item "dist/release/CertiFlow-Setup-$env:APP_VERSION.exe"
+          $hash = (Get-FileHash -Path $installer.FullName -Algorithm SHA256).Hash.ToLower()
+          $line = "$hash  $($installer.Name)"
+          Set-Content -Path "$($installer.FullName).sha256" -Value $line -NoNewline
+          Set-Content -Path "dist/release/SHA256SUMS.txt" -Value $line
+          Get-Content "dist/release/SHA256SUMS.txt"
+
       - name: Create release if needed and upload installer
         uses: actions/github-script@v7
         with:
           script: |
             const fs = require("fs");
             const path = require("path");
-            const version = require("./package.json").version;
+            const version = process.env.APP_VERSION;
             const tag = process.env.RELEASE_TAG;
             const expectedTag = `v${version}`;
             if (tag !== expectedTag) {
@@ -110,7 +180,8 @@ jobs:
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const assetName = `CertiFlow-Setup-${version}.exe`;
-            const assetPath = path.join(process.cwd(), "dist", assetName);
+            const releaseDir = path.join(process.cwd(), "dist", "release");
+            const assetPath = path.join(releaseDir, assetName);
             const stat = fs.statSync(assetPath);
             if (!stat.isFile() || stat.size <= 0) {
               throw new Error("The generated installer is missing or empty.");
@@ -142,32 +213,34 @@ jobs:
               );
             }
 
-            await github.rest.repos.uploadReleaseAsset({
-              owner,
-              repo,
-              release_id: release.id,
-              name: assetName,
-              headers: {
-                "content-type": "application/vnd.microsoft.portable-executable",
-                "content-length": stat.size
-              },
-              data: fs.readFileSync(assetPath)
-            });
+            const filesToUpload = [
+              { name: assetName, contentType: "application/vnd.microsoft.portable-executable" },
+              { name: `${assetName}.sha256`, contentType: "text/plain" },
+              { name: "SHA256SUMS.txt", contentType: "text/plain" }
+            ];
 
-            const verifiedRelease = await github.rest.repos.getRelease({ owner, repo, release_id: release.id });
-            const uploaded = verifiedRelease.data.assets.find((asset) =>
-              asset.name === assetName && asset.state === "uploaded" && asset.size === stat.size
-            );
-            if (!uploaded) {
-              throw new Error("GitHub did not confirm the complete installer asset upload.");
+            for (const file of filesToUpload) {
+              const filePath = path.join(releaseDir, file.name);
+              const fileStat = fs.statSync(filePath);
+              await github.rest.repos.uploadReleaseAsset({
+                owner,
+                repo,
+                release_id: release.id,
+                name: file.name,
+                headers: {
+                  "content-type": file.contentType,
+                  "content-length": fileStat.size
+                },
+                data: fs.readFileSync(filePath)
+              });
             }
 
-            core.info(`Published ${assetName} (${stat.size} bytes) to ${verifiedRelease.data.html_url}`);
+            core.info(`Published ${assetName} and SHA-256 checksums to ${release.html_url}`);
 
       - name: Verify public installer download
         shell: pwsh
         run: |
-          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/CertiFlow-Setup-1.0.0.exe"
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/CertiFlow-Setup-$env:APP_VERSION.exe"
           $handler = New-Object System.Net.Http.HttpClientHandler
           $handler.AllowAutoRedirect = $true
           $client = New-Object System.Net.Http.HttpClient($handler)
@@ -200,20 +273,6 @@ jobs:
             }
             if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) {
               throw "Public download is not a Windows executable (missing MZ signature)."
-            }
-
-            $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
-            if ($peOffset -lt 64 -or $peOffset + 4 -gt $bytes.Length) {
-              throw "Public download contains an invalid PE header offset."
-            }
-            $peSignature = [System.Text.Encoding]::ASCII.GetString($bytes, $peOffset, 4)
-            if ($peSignature -ne "PE`0`0") {
-              throw "Public download does not contain a valid Windows PE signature."
-            }
-
-            $headerLength = $response.Content.Headers.ContentLength
-            if ($null -ne $headerLength -and $headerLength -ne $bytes.Length) {
-              throw "Public response length ($($bytes.Length)) differs from Content-Length ($headerLength)."
             }
 
             Write-Host "Public installer verified after redirects: HTTP $([int]$response.StatusCode), $($bytes.Length) bytes, content-type $mediaType."

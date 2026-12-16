@@ -1,16 +1,22 @@
-import React from 'react'
-import { FolderOpen, Sun, Moon, Monitor } from 'lucide-react'
+import React, { useState } from 'react'
+import { FolderOpen, Sun, Moon, Monitor, Sliders, Info } from 'lucide-react'
 import type { AppSettings } from '@shared/types'
+import { AboutCertiFlow } from '../components/AboutCertiFlow'
 
 interface SettingsPageProps {
   settings: AppSettings
+  appVersion: string
   onSaveSettings: (partial: Partial<AppSettings>) => Promise<void>
 }
 
+type SettingsTab = 'general' | 'about'
+
 export const SettingsPage: React.FC<SettingsPageProps> = ({
   settings,
+  appVersion,
   onSaveSettings
 }) => {
+  const [activeTab, setActiveTab] = useState<SettingsTab>('general')
   const handlePickDefaultFolder = async () => {
     const folder = await window.certStudio.pickOutputFolder()
     if (folder) {
@@ -20,13 +26,45 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-xl font-bold">Application Settings</h1>
-        <p className="text-sm text-slate-500">
-          Global preferences for Universal Certificate Studio.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold">Application Settings</h1>
+          <p className="text-sm text-slate-500">
+            Global preferences and product information for CertiFlow.
+          </p>
+        </div>
+        <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-1 self-start">
+          <button
+            type="button"
+            onClick={() => setActiveTab('general')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+              activeTab === 'general'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Sliders className="w-3.5 h-3.5" />
+            General
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('about')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+              activeTab === 'about'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Info className="w-3.5 h-3.5" />
+            About CertiFlow
+          </button>
+        </div>
       </div>
 
+      {activeTab === 'about' ? (
+        <AboutCertiFlow appVersion={appVersion} />
+      ) : (
+        <>
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 space-y-5">
         <div>
           <label className="block text-sm font-medium mb-2">Appearance</label>
@@ -113,6 +151,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   )
 }

@@ -1,9 +1,10 @@
 {
-  "name": "loop-angan-certificate-generator",
+  "name": "certiflow",
   "version": "1.0.0",
-  "description": "Loop Angan Certificate Generator - offline desktop certificate generator",
+  "description": "CertiFlow — local-first Windows desktop certificate generation and personalized email automation.",
   "main": "out/main/index.js",
-  "author": "Loop Angan",
+  "author": "Saugat Rauniyar",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",

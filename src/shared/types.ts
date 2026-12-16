@@ -239,9 +239,11 @@ export interface SinglePreviewResult {
 // ============================================================================
 
 export interface UniversalCertificateAPI {
-  // App Settings
+  // App Settings & Info
   getAppSettings: () => Promise<AppSettings>
   saveAppSettings: (partial: Partial<AppSettings>) => Promise<AppSettings>
+  getAppVersion: () => Promise<string>
+  openExternalUrl: (url: string) => Promise<{ success: boolean; error?: string }>
 
   // Projects
   listProjects: () => Promise<CertificateProject[]>

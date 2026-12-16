@@ -3,6 +3,9 @@ import path from 'path'
 import assert from 'node:assert/strict'
 import Module from 'node:module'
 
+// Isolate electron-store settings from the user's real AppData directory
+process.env.APPDATA = path.resolve(__dirname, '../test-output/.appdata')
+
 // Shim electron.app for headless Node.js test execution
 const origLoad = (Module as unknown as { _load: Function })._load
 ;(Module as unknown as { _load: Function })._load = function (

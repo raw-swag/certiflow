@@ -18,6 +18,7 @@ interface SidebarProps {
   onNavigate: (page: NavPage) => void
   activeProject: CertificateProject | null
   recordCount: number
+  appVersion: string
 }
 
 const NAV_ITEMS: Array<{
@@ -40,7 +41,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activePage,
   onNavigate,
   activeProject,
-  recordCount
+  recordCount,
+  appVersion
 }) => {
   return (
     <aside className="w-64 shrink-0 bg-slate-900 text-slate-100 flex flex-col border-r border-slate-800 select-none">
@@ -100,10 +102,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       <div className="px-4 py-3 border-t border-slate-800 text-[10px] leading-relaxed text-slate-500">
-        <div className="font-semibold text-slate-300">CertiFlow</div>
-        <div>Certificate Automation, Simplified.</div>
-        <div className="mt-1 text-slate-400">Designed &amp; Developed by Saugat</div>
-        <div className="text-slate-600">© 2026 CertiFlow. All rights reserved.</div>
+        <div className="font-semibold text-slate-300">CertiFlow v{appVersion}</div>
+        <div className="mt-0.5 text-slate-400">Designed &amp; Developed by Saugat Rauniyar</div>
       </div>
     </aside>
   )
